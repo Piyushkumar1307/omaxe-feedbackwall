@@ -54,7 +54,15 @@ function setupForm() {
   document.querySelector('#begin-capture').addEventListener('click', () => { welcome.hidden = true; capture.hidden = false; document.querySelector('#start-camera').click(); });
   document.querySelector('#go-home').addEventListener('click', () => { stopCamera(); form.reset(); imageData = ''; preview.hidden = true; preview.removeAttribute('src'); trigger.classList.remove('has-image'); trigger.querySelectorAll('span').forEach(el => el.hidden = false); error.textContent = ''; confirmation.hidden = true; welcome.hidden = false; document.querySelector('#begin-capture').focus(); });
   document.querySelector('#cancel-camera').addEventListener('click', stopCamera);
-  document.querySelector('#capture-photo').addEventListener('click', () => { if (!video.videoWidth) { error.textContent = 'Please wait for the camera to start.'; return; } const canvas = document.createElement('canvas'); const ratio = Math.min(1, 1920 / Math.max(video.videoWidth, video.videoHeight)); canvas.width = Math.round(video.videoWidth * ratio); canvas.height = Math.round(video.videoHeight * ratio); const ctx = canvas.getContext('2d'); ctx.translate(canvas.width, 0); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, canvas.width, canvas.height); showPhoto(encodePhoto(canvas)); stopCamera(); });
+  document.querySelector('#capture-photo').addEventListener('click', () => {
+    if (!video.videoWidth || !video.videoHeight) { error.textContent = 'Please wait for the camera to start.'; return; }
+    // Match the centered square visible in the live preview and on the wall.
+    const side = Math.min(video.videoWidth, video.videoHeight);
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = Math.min(1920, side);
+    const ctx = canvas.getContext('2d'); ctx.translate(canvas.width, 0); ctx.scale(-1, 1);
+    ctx.drawImage(video, (video.videoWidth - side) / 2, (video.videoHeight - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+    showPhoto(encodePhoto(canvas)); stopCamera();
+  });
   window.addEventListener('pagehide', stopCamera);
   form.addEventListener('submit', async e => {
     e.preventDefault(); const name = document.querySelector('#name').value.trim();

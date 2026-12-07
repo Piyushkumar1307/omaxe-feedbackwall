@@ -25,7 +25,7 @@ function position(photo) {
   return (photo.special ? specialSlots : regularSlots)[photo.slot];
 }
 function render() {
-  ctx.fillStyle = '#25002f'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   const waiting = new Set(queue.map(p => p.id));
   photos.forEach(p => { const pos = position(p); if (!pos || !p.img?.complete || !p.img.naturalWidth || p.id === activeId || waiting.has(p.id)) return; const img = p.img, s = Math.min(img.width,img.height); ctx.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,pos.x,pos.y,tile,tile); });
   if (logo.complete && logo.naturalWidth) { const w = Math.min(canvas.width * .44, canvas.height * 1.28), h = w * logo.height / logo.width; ctx.save(); ctx.globalAlpha = revealLogo ? 1 : .4; ctx.drawImage(logo, (canvas.width-w)/2, (canvas.height-h)/2, w, h); ctx.restore(); }
