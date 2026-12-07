@@ -1,33 +1,77 @@
-const STORAGE_KEY = 'haier-mosaic-contributors-v1';
-const pendingKey = 'haier-mosaic-new-contributor-v1';
-
-function getEntries() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; } }
-function saveEntries(entries) { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries.slice(-24))); }
-function seedAvatar(index, name = '') {
-  const colors = [['#d5f0e8','#164d78'],['#ffd2b0','#823827'],['#b9cff4','#163d73'],['#f3ca81','#6a3e21'],['#c9ead4','#277259'],['#f3b9bf','#7d3150'],['#c9c2eb','#49376e'],['#aad6d6','#19616a']];
-  const [bg, face] = colors[index % colors.length]; const initials = (name || ['AM','RK','TS','LN','JM','SK','AV','NP'][index % 8]).slice(0,2).toUpperCase();
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><rect width="120" height="120" fill="${bg}"/><circle cx="60" cy="46" r="25" fill="#f2b58d"/><path d="M25 120c3-33 20-48 35-48s33 15 36 48" fill="${face}"/><path d="M35 43c2-22 46-31 51 1-10-9-33-15-51-1" fill="${face}"/><text x="60" y="110" text-anchor="middle" font-family="Arial" font-size="10" font-weight="700" fill="white">${initials}</text></svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
 function loadImage(src) { return new Promise(resolve => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => resolve(null); img.src = src; }); }
-
+function encodePhoto(canvas) {
+  // Keep enough detail for the large arrival animation while staying under the upload limit.
+  let quality = .92, data = canvas.toDataURL('image/jpeg', quality);
+  while (data.length > 2800000 && quality > .76) {
+    quality -= .04;
+    data = canvas.toDataURL('image/jpeg', quality);
+  }
+  while (data.length > 2800000) {
+    const smaller = document.createElement('canvas');
+    smaller.width = Math.max(1, Math.round(canvas.width * .8));
+    smaller.height = Math.max(1, Math.round(canvas.height * .8));
+    smaller.getContext('2d').drawImage(canvas, 0, 0, smaller.width, smaller.height);
+    canvas = smaller; data = canvas.toDataURL('image/jpeg', quality);
+  }
+  return data;
+}
+async function resizePhoto(file) {
+  const source = URL.createObjectURL(file);
+  const image = await loadImage(source); URL.revokeObjectURL(source);
+  if (!image) return null;
+  const scale = Math.min(1, 1920 / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas'); canvas.width = Math.round(image.width * scale); canvas.height = Math.round(image.height * scale);
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  return encodePhoto(canvas);
+}
 function setupForm() {
   const form = document.querySelector('#contribution-form'); if (!form) return;
-  const photo = document.querySelector('#photo'), preview = document.querySelector('#photo-preview'), trigger = document.querySelector('#photo-trigger'), error = document.querySelector('#form-error'); let imageData = '';
-  photo.addEventListener('change', () => { const file = photo.files[0]; error.textContent = ''; if (!file) return; if (file.size > 5 * 1024 * 1024) { error.textContent = 'Please choose an image smaller than 5MB.'; photo.value = ''; return; } const reader = new FileReader(); reader.onload = () => { imageData = reader.result; preview.src = imageData; preview.hidden = false; trigger.classList.add('has-image'); trigger.querySelectorAll('span').forEach(el => el.hidden = true); }; reader.readAsDataURL(file); });
-  form.addEventListener('submit', e => { e.preventDefault(); const name = form.name.value.trim(); if (!name || !imageData) { error.textContent = 'Please add your name and a photo before sending.'; return; } const entry = { name, image: imageData, at: Date.now() }; const entries = getEntries(); entries.push(entry); saveEntries(entries); sessionStorage.setItem(pendingKey, JSON.stringify(entry)); window.location.href = 'wall.html'; });
+  const preview = document.querySelector('#photo-preview'), trigger = document.querySelector('#photo-trigger'), error = document.querySelector('#form-error');
+  const cameraView = document.querySelector('#camera-view'), video = document.querySelector('#camera-video');
+  const welcome = document.querySelector('#welcome-screen'), capture = document.querySelector('#capture-screen'), confirmation = document.querySelector('#confirmation-screen');
+  const photoInput = document.querySelector('#photo');
+  let imageData = '', stream = null, cameraRequest = 0;
+  function stopCamera() { cameraRequest++; if (stream) stream.getTracks().forEach(track => track.stop()); stream = null; video.srcObject = null; cameraView.hidden = true; form.classList.remove('camera-open'); }
+  function showPhoto(data) { imageData = data; preview.src = data; preview.hidden = false; trigger.classList.add('has-image'); trigger.querySelectorAll('span').forEach(el => el.hidden = true); error.textContent = ''; }
+  photoInput?.addEventListener('change', async () => {
+    const file = photoInput.files?.[0]; error.textContent = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { error.textContent = 'Please select an image file.'; photoInput.value = ''; return; }
+    if (file.size > 5 * 1024 * 1024) { error.textContent = 'Please choose an image smaller than 5MB.'; photoInput.value = ''; return; }
+    const photo = await resizePhoto(file);
+    if (!photo) { error.textContent = 'We could not read that image. Please try another one.'; return; }
+    showPhoto(photo);
+  });
+  trigger.addEventListener('click', () => photoInput?.click());
+  trigger.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); photoInput?.click(); } });
+  document.querySelector('#choose-photo')?.addEventListener('click', () => photoInput?.click());
+  document.querySelector('#start-camera').addEventListener('click', async () => {
+    stopCamera(); const request = cameraRequest; error.textContent = '';
+    if (!navigator.mediaDevices?.getUserMedia) { error.textContent = 'Camera access is unavailable. Please use a secure connection.'; return; }
+    try { const nextStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); if (request !== cameraRequest) { nextStream.getTracks().forEach(track => track.stop()); return; } stream = nextStream; video.srcObject = stream; cameraView.hidden = false; form.classList.add('camera-open'); await video.play(); }
+    catch { stopCamera(); error.textContent = 'Could not open the camera. Please allow camera access and try again.'; }
+  });
+  document.querySelector('#begin-capture').addEventListener('click', () => { welcome.hidden = true; capture.hidden = false; document.querySelector('#start-camera').click(); });
+  document.querySelector('#go-home').addEventListener('click', () => { stopCamera(); form.reset(); imageData = ''; preview.hidden = true; preview.removeAttribute('src'); trigger.classList.remove('has-image'); trigger.querySelectorAll('span').forEach(el => el.hidden = false); error.textContent = ''; confirmation.hidden = true; welcome.hidden = false; document.querySelector('#begin-capture').focus(); });
+  document.querySelector('#cancel-camera').addEventListener('click', stopCamera);
+  document.querySelector('#capture-photo').addEventListener('click', () => { if (!video.videoWidth) { error.textContent = 'Please wait for the camera to start.'; return; } const canvas = document.createElement('canvas'); const ratio = Math.min(1, 1920 / Math.max(video.videoWidth, video.videoHeight)); canvas.width = Math.round(video.videoWidth * ratio); canvas.height = Math.round(video.videoHeight * ratio); const ctx = canvas.getContext('2d'); ctx.translate(canvas.width, 0); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, canvas.width, canvas.height); showPhoto(encodePhoto(canvas)); stopCamera(); });
+  window.addEventListener('pagehide', stopCamera);
+  form.addEventListener('submit', async e => {
+    e.preventDefault(); const name = document.querySelector('#name').value.trim();
+    if (!name || !imageData) { error.textContent = 'Please add your name and a photo before sending.'; return; }
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit.disabled) return;
+    submit.disabled = true; error.textContent = '';
+    try {
+      const response = await fetch('/api/photos', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name, image: imageData, captureVersion: 3, special: location.pathname.endsWith('permanent-photo.html')}) });
+      const result = await response.json().catch(() => ({})); if (!response.ok) throw new Error(result.error || 'The wall could not accept your photo. Please try again.'); stopCamera();
+      capture.hidden = true; confirmation.hidden = false;
+      const confirmationText = document.querySelector('#confirmation-copy');
+      if (confirmationText) confirmationText.textContent = result.replaced ? 'Your photo has been updated on the wall.' : 'Your photo has been sent to the wall.';
+      document.querySelector('#confirmation-title').focus();
+    } catch (err) { error.textContent = err instanceof TypeError ? 'Could not connect to the wall. Check that the app is running and try again.' : (err.message || 'Could not send your photo. Please try again.'); }
+    finally { submit.disabled = false; }
+  });
 }
 
-async function drawMosaic() {
-  const canvas = document.querySelector('#mosaic-canvas'); if (!canvas) return;
-  const entries = getEntries(); const count = 128 + entries.length; document.querySelector('#tile-count').textContent = count;
-  const width = 1400, height = 500, scale = Math.max(1, Math.min(2, devicePixelRatio || 1)); canvas.width = width * scale; canvas.height = height * scale; const ctx = canvas.getContext('2d'); ctx.scale(scale, scale);
-  const sources = Array.from({length: 36}, (_, i) => seedAvatar(i)).concat(entries.map(x => x.image)); const images = (await Promise.all(sources.map(loadImage))).filter(Boolean);
-  const layer = document.createElement('canvas'); layer.width = width; layer.height = height; const lctx = layer.getContext('2d'); const tileW = 24, tileH = 24, cols = Math.ceil(width/tileW), rows = Math.ceil(height/tileH);
-  for (let y=0; y<rows; y++) for (let x=0; x<cols; x++) { const img = images[(x * 7 + y * 13 + (x*y)%11) % images.length]; const xx=x*tileW, yy=y*tileH; lctx.drawImage(img, xx, yy, tileW, tileH); lctx.fillStyle = 'rgba(3,23,72,.07)'; lctx.fillRect(xx,yy,tileW,tileH); lctx.strokeStyle='rgba(255,255,255,.38)'; lctx.lineWidth=.6; lctx.strokeRect(xx+.3,yy+.3,tileW-.6,tileH-.6); }
-  ctx.save(); ctx.font = '900 380px Arial Black, Arial, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('Haier', width/2, height/2+7); ctx.globalCompositeOperation = 'source-in'; ctx.drawImage(layer, 0, 0); ctx.restore();
-  ctx.font = '900 380px Arial Black, Arial, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(225,246,255,.35)'; ctx.lineWidth = 2; ctx.strokeText('Haier', width/2, height/2+7);
-  const pending = sessionStorage.getItem(pendingKey); if (pending) { try { const item = JSON.parse(pending); const toast = document.querySelector('#celebration'); document.querySelector('#welcome-name').textContent = item.name; document.querySelector('#welcome-avatar').style.backgroundImage = `url('${item.image}')`; toast.hidden = false; sessionStorage.removeItem(pendingKey); } catch {} }
-  document.querySelector('.close-celebration')?.addEventListener('click', () => document.querySelector('#celebration').hidden = true);
-}
-setupForm(); drawMosaic();
+setupForm();

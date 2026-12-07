@@ -3,43 +3,60 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#051f5e" />
-    <meta name="description" content="Add your photo to the Haier Mosaic Wall." />
-    <title>Join the Haier Mosaic</title>
+    <meta name="theme-color" content="#40004d" />
+    <meta name="description" content="Add your photo to the Omaxe Mosaic Wall." />
+    <title>Join the Omaxe Mosaic</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body class="join-page">
     <main class="join-shell">
-      <section class="join-copy">
-        <a class="brand" href="index.html" aria-label="Haier Mosaic home">Haier<span>·</span>Mosaic</a>
-        <div class="eyebrow">A shared portrait of possibility</div>
+      <section class="join-copy" id="welcome-screen">
+        <a class="brand" href="index.html" aria-label="Omaxe Mosaic home"><img src="omaxe-logo.png" alt="Omaxe — Turning dreams into reality" /></a>
+        <div class="eyebrow">#PeopleOfOmaxe · Annual Fest 2026</div>
         <h1>Be part of<br /><em>something bigger.</em></h1>
-        <p>Share a moment. Your photograph will become one tile in our collective Haier story.</p>
-        <a class="text-link" href="wall.html">See the live mosaic <span aria-hidden="true">↗</span></a>
+        <p>One evening, endless memories and stories to share. Add your photo to our collective celebration.</p>
+        <button class="submit-button welcome-button" type="button" id="begin-capture">Click to capture</button>
       </section>
 
-      <section class="form-card" aria-labelledby="form-title">
+      <section class="form-card" id="capture-screen" aria-labelledby="form-title" hidden>
         <div class="step">01 <span>Your contribution</span></div>
         <h2 id="form-title">Add your tile</h2>
         <form id="contribution-form">
           <label for="name">Your name</label>
-          <input id="name" name="name" type="text" placeholder="e.g. Aisha Kumar" autocomplete="name" required maxlength="32" />
+          <input id="name" name="name" type="text" placeholder="Enter your name" autocomplete="name" required maxlength="32" />
 
-          <label for="photo">Choose a photo</label>
-          <input id="photo" name="photo" type="file" accept="image/*" required class="visually-hidden" />
-          <label class="photo-drop" id="photo-trigger" for="photo">
+          <label>Your photo</label>
+          <input id="photo" type="file" accept="image/*" hidden />
+          <div class="camera-actions">
+            <button type="button" id="start-camera">Open camera</button>
+            <button type="button" id="choose-photo">Choose image</button>
+          </div>
+          <div id="camera-view" hidden>
+            <video id="camera-video" autoplay playsinline muted aria-label="Camera preview"></video>
+            <div class="camera-actions">
+              <button type="button" id="capture-photo">Take photo</button>
+              <button type="button" id="cancel-camera">Cancel</button>
+            </div>
+          </div>
+          <div class="photo-drop" id="photo-trigger">
             <img id="photo-preview" alt="Selected portrait preview" hidden />
             <span class="upload-icon" aria-hidden="true">+</span>
-            <span class="upload-title">Upload your image</span>
-            <span class="upload-hint">JPG, PNG, or WEBP · up to 5MB</span>
-          </label>
+            <span class="upload-title">Your photo will appear here</span>
+            <span class="upload-hint">Open your camera to take a photo</span>
+          </div>
           <p class="form-error" id="form-error" role="alert"></p>
           <button class="submit-button" type="submit">Send to the wall <span aria-hidden="true">→</span></button>
         </form>
         <p class="privacy-note">Your image is used only for this mosaic experience.</p>
       </section>
+      <section class="form-card confirmation" id="confirmation-screen" aria-labelledby="confirmation-title" hidden>
+        <div class="confirmation-mark" aria-hidden="true">✓</div>
+        <h2 id="confirmation-title" tabindex="-1">Thank you!</h2>
+        <p id="confirmation-copy">Your photo now has a permanent place on the wall.</p>
+        <button class="submit-button" type="button" id="go-home">Home</button>
+      </section>
     </main>
-    <footer><span>HAIER MOSAIC WALL</span><span>MAKE THE EXTRAORDINARY</span><span>2026</span></footer>
-    <script src="app.js"></script>
+    <footer><span>OMAXE MOSAIC WALL</span><span>MAKE THE EXTRAORDINARY</span><span>2026</span></footer>
+    <script src="app.js?v=5"></script>
   </body>
 </html>

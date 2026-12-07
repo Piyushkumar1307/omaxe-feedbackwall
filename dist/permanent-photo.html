@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#40004d" />
+    <meta name="description" content="Add or update your permanent Omaxe Mosaic Wall photo." />
+    <title>Add your permanent wall photo | Omaxe Mosaic</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="join-page">
+    <main class="join-shell">
+      <section class="join-copy" id="welcome-screen">
+        <a class="brand" href="wall.html" aria-label="Omaxe Mosaic Wall"><img src="omaxe-logo.png" alt="Omaxe — Turning dreams into reality" /></a>
+        <div class="eyebrow">YOUR PERMANENT PLACE ON THE WALL</div>
+        <h1>Make your<br /><em>mark.</em></h1>
+        <p>Send a photo to the mosaic wall. Use the same name later to replace your existing photo while keeping your place.</p>
+        <button class="submit-button welcome-button" type="button" id="begin-capture">Add or update photo</button>
+      </section>
+
+      <section class="form-card" id="capture-screen" aria-labelledby="form-title" hidden>
+        <div class="step">01 <span>Your permanent tile</span></div>
+        <h2 id="form-title">Your wall photo</h2>
+        <form id="contribution-form">
+          <label for="name">Your name</label>
+          <input id="name" name="name" type="text" placeholder="Use the same name to update your photo" autocomplete="name" required maxlength="32" />
+
+          <label>Your photo</label>
+          <input id="photo" type="file" accept="image/*" hidden />
+          <div class="camera-actions">
+            <button type="button" id="start-camera">Open camera</button>
+            <button type="button" id="choose-photo">Choose image</button>
+          </div>
+          <div id="camera-view" hidden>
+            <video id="camera-video" autoplay playsinline muted aria-label="Camera preview"></video>
+            <div class="camera-actions">
+              <button type="button" id="capture-photo">Take photo</button>
+              <button type="button" id="cancel-camera">Cancel</button>
+            </div>
+          </div>
+          <div class="photo-drop" id="photo-trigger" role="button" tabindex="0" aria-label="Choose a photo">
+            <img id="photo-preview" alt="Selected portrait preview" hidden />
+            <span class="upload-icon" aria-hidden="true">+</span>
+            <span class="upload-title">Your photo will appear here</span>
+            <span class="upload-hint">Use a camera or choose an image</span>
+          </div>
+          <p class="form-error" id="form-error" role="alert"></p>
+          <button class="submit-button" type="submit">Save to the wall <span aria-hidden="true">→</span></button>
+        </form>
+        <p class="privacy-note">Use the same name on either photo page to update your permanent place.</p>
+      </section>
+
+      <section class="form-card confirmation" id="confirmation-screen" aria-labelledby="confirmation-title" hidden>
+        <div class="confirmation-mark" aria-hidden="true">✓</div>
+        <h2 id="confirmation-title" tabindex="-1">Saved!</h2>
+        <p id="confirmation-copy">Your photo now has a permanent place on the wall.</p>
+        <button class="submit-button" type="button" id="go-home">Home</button>
+      </section>
+    </main>
+    <script src="app.js?v=5"></script>
+  </body>
+</html>

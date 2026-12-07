@@ -1,0 +1,94 @@
+const canvas = document.querySelector('#mosaic-canvas');
+const ctx = canvas.getContext('2d');
+const tile = 64;
+let cols, rows, slots, specialSlots, regularSlots;
+const logo = new Image(); logo.src = 'omaxe-logo.png';
+let photos = [], known = new Map(), queue = [], busy = false, first = true, revealLogo = false, activeId = null, activeAnimation = null, refreshing = false, refreshAgain = false;
+function layout() {
+  cols = Math.max(1, Math.round(Math.sqrt(870 * innerWidth / innerHeight)));
+  rows = Math.ceil(870 / cols);
+  canvas.width = cols * tile; canvas.height = rows * tile;
+  slots = Array.from({length: cols * rows}, (_, i) => ({x: (i % cols) * tile, y: Math.floor(i / cols) * tile, i}));
+  const logoWidth = Math.min(canvas.width * .44, canvas.height * 1.28);
+  const logoHeight = logoWidth * (logo.naturalHeight || 100) / (logo.naturalWidth || 356);
+  specialSlots = [...slots].sort((a,b) => {
+    const distance = p => Math.abs(Math.max(Math.abs((p.x + tile / 2 - canvas.width / 2) / (logoWidth / 2 + tile)), Math.abs((p.y + tile / 2 - canvas.height / 2) / (logoHeight / 2 + tile))) - 1);
+    return distance(a) - distance(b) || a.i - b.i;
+  }).slice(0, 70);
+  const reserved = new Set(specialSlots.map(p => p.i));
+  regularSlots = slots.filter(p => !reserved.has(p.i));
+  // Spread early arrivals across the wall while keeping ordering deterministic.
+  regularSlots.sort((a, b) => ((a.i * 487) % slots.length) - ((b.i * 487) % slots.length) || a.i - b.i);
+  render();
+}
+function position(photo) {
+  return (photo.special ? specialSlots : regularSlots)[photo.slot];
+}
+function render() {
+  ctx.fillStyle = '#25002f'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const waiting = new Set(queue.map(p => p.id));
+  photos.forEach(p => { const pos = position(p); if (!pos || !p.img?.complete || !p.img.naturalWidth || p.id === activeId || waiting.has(p.id)) return; const img = p.img, s = Math.min(img.width,img.height); ctx.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,pos.x,pos.y,tile,tile); });
+  if (logo.complete && logo.naturalWidth) { const w = Math.min(canvas.width * .44, canvas.height * 1.28), h = w * logo.height / logo.width; ctx.save(); ctx.globalAlpha = revealLogo ? 1 : .4; ctx.drawImage(logo, (canvas.width-w)/2, (canvas.height-h)/2, w, h); ctx.restore(); }
+}
+logo.onload = layout;
+async function animate(photo) {
+  const pos = position(photo); if (!pos) return;
+  if (!photo.img?.naturalWidth) return;
+  activeId = photo.id; render();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { activeId = null; render(); return; }
+  const card = photo.img.cloneNode(); card.className = 'arrival-photo'; card.alt = ''; document.body.append(card);
+  try {
+    const rect = canvas.getBoundingClientRect(), size = Math.min(360, innerWidth*.62, innerHeight*.55);
+    const x = rect.left + (pos.x + tile/2)/canvas.width*rect.width, y = rect.top + (pos.y + tile/2)/canvas.height*rect.height;
+    const anim = card.animate([
+      {left:'50%',top:'50%',width:size+'px',height:size+'px',opacity:0,transform:'translate(-50%,-50%) scale(.55)',offset:0,easing:'cubic-bezier(.2,.8,.2,1.25)'},
+      {left:'50%',top:'50%',width:size+'px',height:size+'px',opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:400/3250},
+      {left:'50%',top:'50%',width:size+'px',height:size+'px',opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:2400/3250,easing:'cubic-bezier(.65,0,.25,1)'},
+      {left:x+'px',top:y+'px',width:tile/canvas.width*rect.width+'px',height:tile/canvas.height*rect.height+'px',opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:1}
+    ],{duration:3250,fill:'forwards'});
+    activeAnimation = anim;
+    await anim.finished;
+  } finally { activeAnimation = null; card.remove(); activeId = null; render(); }
+}
+async function drain() { if (busy) return; busy = true; try { while(queue.length) { try { await animate(queue.shift()); } catch (e) { if (e.name !== 'AbortError') console.error('Photo animation failed', e); } } } finally { busy = false; render(); } }
+async function refresh() {
+  if (refreshing) { refreshAgain = true; return; }
+  refreshing = true;
+  try {
+    const response = await fetch('/api/photos', {cache:'no-store'}); if (!response.ok) return;
+    const data = await response.json();
+    const currentIds = new Set(data.map(p => p.id));
+    queue = queue.filter(p => currentIds.has(p.id));
+    if (activeId !== null && !currentIds.has(activeId)) activeAnimation?.cancel();
+    const previous = new Map(photos.map(p => [p.id, p]));
+    photos = await Promise.all(data.map(async p => {
+      const cached = previous.get(p.id);
+      if (cached && cached.updated === p.updated && cached.img?.naturalWidth) return {...p, image: cached.image, img: cached.img};
+      const load = src => new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = reject; img.src = src; });
+      let img;
+      try { img = await load(p.image); }
+      catch { try { img = await load(p.localImage); p.image = p.localImage; } catch { img = null; } }
+      return {...p,img};
+    }));
+    photos.forEach(p => { if (!first && known.get(p.id) !== p.updated) queue.push(p); known.set(p.id,p.updated); });
+    first = false; render(); drain();
+  } catch (e) { console.error('Wall connection unavailable', e); }
+  finally { refreshing = false; if (refreshAgain) { refreshAgain = false; refresh(); } }
+}
+async function updateReveal() { try { const response = await fetch('/api/reveal', {cache:'no-store'}); const state = await response.json(); if (revealLogo !== state.revealed) { revealLogo = state.revealed; render(); } } catch (e) { console.error(e); } }
+async function watchChanges() {
+  let token = '';
+  while (true) {
+    try {
+      const response = await fetch('/api/changes?since=' + encodeURIComponent(token), {cache:'no-store'});
+      if (!response.ok) throw new Error('Change notifications unavailable');
+      const next = (await response.json()).token;
+      if (next !== token) { token = next; refresh(); updateReveal(); }
+    } catch (e) {
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      refresh(); updateReveal();
+    }
+  }
+}
+layout(); window.addEventListener('resize', layout);
+updateReveal(); refresh(); watchChanges();

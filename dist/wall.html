@@ -3,31 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#061e5c" />
-    <meta name="description" content="The live Haier Mosaic Wall." />
-    <title>Haier Mosaic Wall</title>
+    <meta name="theme-color" content="#40004d" />
+    <meta name="description" content="The live Omaxe Mosaic Wall." />
+    <title>Omaxe Mosaic Wall</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body class="wall-page">
     <main class="wall-shell">
-      <header class="wall-header">
-        <a class="brand brand-light" href="index.html">Haier<span>·</span>Mosaic</a>
-        <p>Thousands of individual stories.<br />One extraordinary whole.</p>
-        <a class="join-button" href="index.html">Add your photo</a>
-      </header>
       <section class="mosaic-stage" aria-labelledby="wall-title">
-        <p class="wall-kicker">LIVE COMMUNITY INSTALLATION</p>
-        <h1 id="wall-title" class="visually-hidden">Haier Mosaic Wall</h1>
-        <canvas id="mosaic-canvas" role="img" aria-label="Haier logo made from a mosaic of contributor portraits"></canvas>
-        <p class="wall-caption"><span id="tile-count">128</span> portraits and growing <i></i> Updated in real time</p>
+        <h1 id="wall-title" class="visually-hidden">Omaxe Mosaic Wall</h1>
+        <div class="mosaic-art">
+          <canvas id="mosaic-canvas" role="img" aria-label="Omaxe logo made from a mosaic of contributor portraits"></canvas>
+        </div>
       </section>
-      <aside class="celebration" id="celebration" hidden>
-        <button class="close-celebration" type="button" aria-label="Close message">×</button>
-        <div class="mini-avatar" id="welcome-avatar"></div>
-        <div><strong>Your tile is on the wall.</strong><span id="welcome-name"></span></div>
-      </aside>
     </main>
-    <footer class="wall-footer"><span>HAIER MOSAIC WALL</span><span>MAKE THE EXTRAORDINARY</span><span>EST. 2026</span></footer>
-    <script src="app.js"></script>
+    <script src="wall.js?v=6"></script>
   </body>
 </html>
