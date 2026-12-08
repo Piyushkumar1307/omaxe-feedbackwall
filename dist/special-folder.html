@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Upload special users | Omaxe Mosaic</title><link rel="stylesheet" href="styles.css?v=3">
+</head>
+<body class="manage-page">
+  <main class="manage-shell folder-shell">
+    <header class="manage-header">
+      <div><p class="manage-kicker">OMAXE ANNUAL FEST 2026</p><h1>Special users</h1><p>Upload a folder of photos to reserve their places on the wall.</p></div>
+      <a href="wall.html">View wall ↗</a>
+    </header>
+    <section class="folder-panel" aria-labelledby="folder-title">
+      <h2 id="folder-title">Choose your photos</h2>
+      <p>Each filename becomes the person's name. For example, <strong>Priya Sharma.jpg</strong> is saved as <strong>Priya Sharma</strong>. If the name already belongs to a special user, their photo is replaced in the same position.</p>
+      <div class="folder-actions">
+        <label class="folder-picker">Choose a folder<input id="folder-input" type="file" accept="image/*" webkitdirectory multiple></label>
+        <label class="folder-picker folder-picker-secondary">Or choose photos<input id="files-input" type="file" accept="image/*" multiple></label>
+      </div>
+      <p class="folder-note">Review the names below before uploading. Up to 70 special-user places are available.</p>
+      <p id="folder-status" role="status" aria-live="polite">No photos selected.</p>
+      <ul id="folder-list" class="folder-list"></ul>
+      <button id="upload-folder" class="folder-upload" type="button" disabled>Upload special users</button>
+      <p class="folder-note">Photos are saved to the wall first. Cloudinary copies upload in the background and are retried if needed.</p>
+    </section>
+  </main>
+  <script src="app.js?v=6"></script>
+  <script src="special-folder.js"></script>
+</body>
+</html>

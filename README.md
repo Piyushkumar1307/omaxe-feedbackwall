@@ -23,6 +23,7 @@ Pages on the deployed service:
 - `/` — guest photo submission
 - `/wall.html` — live wall
 - `/permanent-photo.html` — special-user photo submission
+- `/special-folder.html` — upload a folder of special-user photos, named by filename
 - `/reveal.html` — logo reveal controls
 - `/manage.html` — remove guests and special users from the wall
 
