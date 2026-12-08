@@ -80,7 +80,7 @@ function render() {
     specialCtx.drawImage(blueMask, logoCrop.x, logoCrop.y, logoCrop.width, logoCrop.height, bounds.left, bounds.top, bounds.width, bounds.height);
     specialCtx.globalCompositeOperation = 'source-over';
     ctx.save();
-    ctx.globalAlpha = .85;
+    ctx.globalAlpha = .5;
     ctx.drawImage(specialCanvas, 0, 0);
     ctx.restore();
   }
