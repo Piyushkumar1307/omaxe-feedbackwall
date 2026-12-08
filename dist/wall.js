@@ -56,8 +56,13 @@ function layout() {
     y: area.top + Math.floor(i / specialCols) * height,
     width, height, i
   }));
-  // Spread early arrivals across the wall while keeping ordering deterministic.
-  regularSlots.sort((a, b) => ((a.i * 487) % slots.length) - ((b.i * 487) % slots.length) || a.i - b.i);
+  // Sample the whole screen, including its edges, for exactly 800 regular slots.
+  // Then interleave the positions so early arrivals spread across the wall.
+  const available = regularSlots;
+  const distributed = Array.from({length: regularCapacity}, (_, i) =>
+    available[Math.floor(i * (available.length - 1) / (regularCapacity - 1))]);
+  regularSlots = Array.from({length: regularCapacity}, (_, i) =>
+    distributed[(i * 487) % regularCapacity]);
   render();
 }
 function position(photo) {
