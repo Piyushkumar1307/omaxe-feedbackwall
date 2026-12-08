@@ -5,6 +5,9 @@ const specialCapacity = 130, regularCapacity = 800, totalCapacity = specialCapac
 let cols, rows, slots, specialSlots, regularSlots;
 // Trim the transparent margins while preserving the existing wall-logo size.
 const logo = new Image(); logo.src = 'omaxe-wall-logo.png';
+const blueMask = new Image(); blueMask.src = 'omaxe-blue-mask.png';
+const specialCanvas = document.createElement('canvas');
+const specialCtx = specialCanvas.getContext('2d');
 const logoCrop = {x: 40, y: 190, width: 2090, height: 360};
 let photos = [], known = new Map(), queue = [], busy = false, first = true, revealLogo = false, activeId = null, activeAnimation = null, refreshing = false, refreshAgain = false;
 function logoBounds() {
@@ -56,12 +59,32 @@ function render() {
     ctx.drawImage(logo, logoCrop.x, logoCrop.y, logoCrop.width, logoCrop.height, bounds.left, bounds.top, bounds.width, bounds.height);
     ctx.restore();
   }
-  if (!revealLogo) drawLogo();
+  drawLogo();
   const waiting = new Set(queue.map(p => p.id));
-  photos.forEach(p => { const pos = position(p); if (!pos || !p.img?.complete || !p.img.naturalWidth || p.id === activeId || waiting.has(p.id)) return; const img = p.img, s = Math.min(img.width,img.height); ctx.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,pos.x,pos.y,pos.width,pos.height); });
-  if (revealLogo) drawLogo();
+  const visible = p => { const pos = position(p); return pos && p.img?.complete && p.img.naturalWidth && p.id !== activeId && !waiting.has(p.id); };
+  const drawPhoto = (target, p) => {
+    const pos = position(p), img = p.img, size = Math.min(img.width, img.height);
+    target.drawImage(img, (img.width-size)/2, (img.height-size)/2, size, size, pos.x, pos.y, pos.width, pos.height);
+  };
+  photos.filter(p => !p.special && visible(p)).forEach(p => drawPhoto(ctx, p));
+  // Mask the portraits to the blue pixels so the white letters remain clear.
+  if (!revealLogo && blueMask.complete && blueMask.naturalWidth) {
+    if (specialCanvas.width !== canvas.width || specialCanvas.height !== canvas.height) {
+      specialCanvas.width = canvas.width; specialCanvas.height = canvas.height;
+    }
+    specialCtx.clearRect(0, 0, canvas.width, canvas.height);
+    specialCtx.globalCompositeOperation = 'source-over';
+    photos.filter(p => p.special && visible(p)).forEach(p => drawPhoto(specialCtx, p));
+    const bounds = logoBounds();
+    specialCtx.globalCompositeOperation = 'destination-in';
+    specialCtx.drawImage(blueMask, logoCrop.x, logoCrop.y, logoCrop.width, logoCrop.height, bounds.left, bounds.top, bounds.width, bounds.height);
+    specialCtx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(specialCanvas, 0, 0);
+  }
+
 }
 logo.onload = layout;
+blueMask.onload = render;
 async function animate(photo) {
   const pos = position(photo); if (!pos) return;
   if (!photo.img?.naturalWidth) return;
