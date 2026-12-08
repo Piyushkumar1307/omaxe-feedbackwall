@@ -2,7 +2,9 @@ const canvas = document.querySelector('#mosaic-canvas');
 const ctx = canvas.getContext('2d');
 const tile = 64;
 let cols, rows, slots, specialSlots, regularSlots;
-const logo = new Image(); logo.src = 'omaxe-logo.png';
+// The supplied reference contains generous white margins. Draw only its logo band.
+const logo = new Image(); logo.src = 'omaxe-wall-reference.jpg';
+const logoCrop = {x: 8, y: 239, width: 1445, height: 242};
 let photos = [], known = new Map(), queue = [], busy = false, first = true, revealLogo = false, activeId = null, activeAnimation = null, refreshing = false, refreshAgain = false;
 function layout() {
   cols = Math.max(1, Math.round(Math.sqrt(870 * innerWidth / innerHeight)));
@@ -10,7 +12,8 @@ function layout() {
   canvas.width = cols * tile; canvas.height = rows * tile;
   slots = Array.from({length: cols * rows}, (_, i) => ({x: (i % cols) * tile, y: Math.floor(i / cols) * tile, i}));
   const logoWidth = Math.min(canvas.width * .44, canvas.height * 1.28);
-  const logoHeight = logoWidth * (logo.naturalHeight || 100) / (logo.naturalWidth || 356);
+  // Keep existing special-user placements stable when the wall logo changes.
+  const logoHeight = logoWidth * 144 / 360;
   specialSlots = [...slots].sort((a,b) => {
     const distance = p => Math.abs(Math.max(Math.abs((p.x + tile / 2 - canvas.width / 2) / (logoWidth / 2 + tile)), Math.abs((p.y + tile / 2 - canvas.height / 2) / (logoHeight / 2 + tile))) - 1);
     return distance(a) - distance(b) || a.i - b.i;
@@ -28,7 +31,7 @@ function render() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const waiting = new Set(queue.map(p => p.id));
   photos.forEach(p => { const pos = position(p); if (!pos || !p.img?.complete || !p.img.naturalWidth || p.id === activeId || waiting.has(p.id)) return; const img = p.img, s = Math.min(img.width,img.height); ctx.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,pos.x,pos.y,tile,tile); });
-  if (logo.complete && logo.naturalWidth) { const w = Math.min(canvas.width * .44, canvas.height * 1.28), h = w * logo.height / logo.width; ctx.save(); ctx.globalAlpha = revealLogo ? 1 : .4; ctx.drawImage(logo, (canvas.width-w)/2, (canvas.height-h)/2, w, h); ctx.restore(); }
+  if (logo.complete && logo.naturalWidth) { const w = Math.min(canvas.width * .44, canvas.height * 1.28), h = w * logoCrop.height / logoCrop.width; ctx.save(); ctx.globalAlpha = revealLogo ? 1 : .4; ctx.drawImage(logo, logoCrop.x, logoCrop.y, logoCrop.width, logoCrop.height, (canvas.width-w)/2, (canvas.height-h)/2, w, h); ctx.restore(); }
 }
 logo.onload = layout;
 async function animate(photo) {
