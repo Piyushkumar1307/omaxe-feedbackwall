@@ -29,9 +29,17 @@ function position(photo) {
 }
 function render() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  function drawLogo() {
+    if (!logo.complete || !logo.naturalWidth) return;
+    const w = Math.min(canvas.width * .88, canvas.height * 1.8), h = w * logoCrop.height / logoCrop.width;
+    ctx.save(); ctx.globalAlpha = revealLogo ? 1 : .4;
+    ctx.drawImage(logo, logoCrop.x, logoCrop.y, logoCrop.width, logoCrop.height, (canvas.width-w)/2, (canvas.height-h)/2, w, h);
+    ctx.restore();
+  }
+  if (!revealLogo) drawLogo();
   const waiting = new Set(queue.map(p => p.id));
   photos.forEach(p => { const pos = position(p); if (!pos || !p.img?.complete || !p.img.naturalWidth || p.id === activeId || waiting.has(p.id)) return; const img = p.img, s = Math.min(img.width,img.height); ctx.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,pos.x,pos.y,tile,tile); });
-  if (logo.complete && logo.naturalWidth) { const w = Math.min(canvas.width * .44, canvas.height * 1.28), h = w * logoCrop.height / logoCrop.width; ctx.save(); ctx.globalAlpha = revealLogo ? 1 : .4; ctx.drawImage(logo, logoCrop.x, logoCrop.y, logoCrop.width, logoCrop.height, (canvas.width-w)/2, (canvas.height-h)/2, w, h); ctx.restore(); }
+  if (revealLogo) drawLogo();
 }
 logo.onload = layout;
 async function animate(photo) {
