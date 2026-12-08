@@ -13,40 +13,33 @@ function logoBounds() {
   return {left: (canvas.width - width) / 2, top: (canvas.height - height) / 2, width, height};
 }
 function layout() {
-  cols = Math.max(1, Math.round(Math.sqrt(totalCapacity * innerWidth / innerHeight)));
-  rows = Math.ceil(totalCapacity / cols);
-  canvas.width = cols * tile; canvas.height = rows * tile;
-  slots = Array.from({length: cols * rows}, (_, i) => ({x: (i % cols) * tile, y: Math.floor(i / cols) * tile, i}));
-  const bounds = logoBounds(), right = bounds.left + bounds.width, bottom = bounds.top + bounds.height;
-  // Reserve the nearest complete cells outside the actual logo, never over it.
-  const candidates = slots.filter(p => p.x + tile <= bounds.left || p.x >= right || p.y + tile <= bounds.top || p.y >= bottom).sort((a,b) => {
-    const distance = p => {
-      const dx = Math.max(bounds.left - (p.x + tile), p.x - right, 0);
-      const dy = Math.max(bounds.top - (p.y + tile), p.y - bottom, 0);
-      return dx * dx + dy * dy;
-    };
-    return distance(a) - distance(b) || a.i - b.i;
-  });
-  specialSlots = candidates.slice(0, specialCapacity);
-  // If the last portrait starts a lone row, fill a gap beside the frame instead.
-  const frame = new Set(specialSlots.slice(0, -1).map(p => p.i));
-  const neighbors = p => {
-    const col = p.x / tile, row = p.y / tile;
-    const horizontal = Number(col > 0 && frame.has(p.i - 1)) + Number(col < cols - 1 && frame.has(p.i + 1));
-    const vertical = Number(row > 0 && frame.has(p.i - cols)) + Number(row < rows - 1 && frame.has(p.i + cols));
-    return {horizontal, score: horizontal * 2 + vertical};
+  // Increase the wall grid until 800 complete cells fit outside the logo.
+  let gridCapacity = totalCapacity;
+  do {
+    cols = Math.max(1, Math.round(Math.sqrt(gridCapacity * innerWidth / innerHeight)));
+    rows = Math.ceil(gridCapacity / cols);
+    canvas.width = cols * tile; canvas.height = rows * tile;
+    const bounds = logoBounds(), right = bounds.left + bounds.width, bottom = bounds.top + bounds.height;
+    slots = Array.from({length: cols * rows}, (_, i) => ({x: (i % cols) * tile, y: Math.floor(i / cols) * tile, width: tile, height: tile, i}));
+    regularSlots = slots.filter(p => p.x + p.width <= bounds.left || p.x >= right || p.y + p.height <= bounds.top || p.y >= bottom);
+    gridCapacity += 100;
+  } while (regularSlots.length < regularCapacity);
+
+  // The blue rectangle is measured in the original PNG, inside the logo crop.
+  const bounds = logoBounds();
+  const blue = {
+    left: bounds.left + bounds.width * (444 - logoCrop.x) / logoCrop.width,
+    top: bounds.top + bounds.height * (198 - logoCrop.y) / logoCrop.height,
+    width: bounds.width * (2122 - 444) / logoCrop.width,
+    height: bounds.height * (541 - 198) / logoCrop.height
   };
-  const last = specialSlots[specialSlots.length - 1];
-  if (last && !neighbors(last).horizontal) {
-    let best = last, score = neighbors(last).score;
-    for (const candidate of candidates.slice(specialCapacity)) {
-      const neighbor = neighbors(candidate);
-      if (neighbor.horizontal && neighbor.score > score) { best = candidate; score = neighbor.score; }
-    }
-    specialSlots[specialSlots.length - 1] = best;
-  }
-  const reserved = new Set(specialSlots.map(p => p.i));
-  regularSlots = slots.filter(p => !reserved.has(p.i));
+  const specialCols = 26, specialRows = 5;
+  const width = blue.width / specialCols, height = blue.height / specialRows;
+  specialSlots = Array.from({length: specialCapacity}, (_, i) => ({
+    x: blue.left + (i % specialCols) * width,
+    y: blue.top + Math.floor(i / specialCols) * height,
+    width, height, i
+  }));
   // Spread early arrivals across the wall while keeping ordering deterministic.
   regularSlots.sort((a, b) => ((a.i * 487) % slots.length) - ((b.i * 487) % slots.length) || a.i - b.i);
   render();
@@ -65,7 +58,7 @@ function render() {
   }
   if (!revealLogo) drawLogo();
   const waiting = new Set(queue.map(p => p.id));
-  photos.forEach(p => { const pos = position(p); if (!pos || !p.img?.complete || !p.img.naturalWidth || p.id === activeId || waiting.has(p.id)) return; const img = p.img, s = Math.min(img.width,img.height); ctx.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,pos.x,pos.y,tile,tile); });
+  photos.forEach(p => { const pos = position(p); if (!pos || !p.img?.complete || !p.img.naturalWidth || p.id === activeId || waiting.has(p.id)) return; const img = p.img, s = Math.min(img.width,img.height); ctx.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,pos.x,pos.y,pos.width,pos.height); });
   if (revealLogo) drawLogo();
 }
 logo.onload = layout;
@@ -77,12 +70,12 @@ async function animate(photo) {
   const card = photo.img.cloneNode(); card.className = 'arrival-photo'; card.alt = ''; document.body.append(card);
   try {
     const rect = canvas.getBoundingClientRect(), size = Math.min(360, innerWidth*.62, innerHeight*.55);
-    const x = rect.left + (pos.x + tile/2)/canvas.width*rect.width, y = rect.top + (pos.y + tile/2)/canvas.height*rect.height;
+    const x = rect.left + (pos.x + pos.width/2)/canvas.width*rect.width, y = rect.top + (pos.y + pos.height/2)/canvas.height*rect.height;
     const anim = card.animate([
       {left:'50%',top:'50%',width:size+'px',height:size+'px',opacity:0,transform:'translate(-50%,-50%) scale(.55)',offset:0,easing:'cubic-bezier(.2,.8,.2,1.25)'},
       {left:'50%',top:'50%',width:size+'px',height:size+'px',opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:400/3250},
       {left:'50%',top:'50%',width:size+'px',height:size+'px',opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:2400/3250,easing:'cubic-bezier(.65,0,.25,1)'},
-      {left:x+'px',top:y+'px',width:tile/canvas.width*rect.width+'px',height:tile/canvas.height*rect.height+'px',opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:1}
+      {left:x+'px',top:y+'px',width:pos.width/canvas.width*rect.width+'px',height:pos.height/canvas.height*rect.height+'px',opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:1}
     ],{duration:3250,fill:'forwards'});
     activeAnimation = anim;
     await anim.finished;
