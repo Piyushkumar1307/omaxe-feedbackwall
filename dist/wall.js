@@ -7,16 +7,24 @@ let cols, rows, slots, specialSlots, regularSlots;
 const logo = new Image(); logo.src = 'omaxe-wall-logo.png';
 const logoCrop = {x: 40, y: 190, width: 2090, height: 360};
 let photos = [], known = new Map(), queue = [], busy = false, first = true, revealLogo = false, activeId = null, activeAnimation = null, refreshing = false, refreshAgain = false;
+function logoBounds() {
+  const width = Math.min(canvas.width * .88, canvas.height * 1.8);
+  const height = width * logoCrop.height / logoCrop.width;
+  return {left: (canvas.width - width) / 2, top: (canvas.height - height) / 2, width, height};
+}
 function layout() {
   cols = Math.max(1, Math.round(Math.sqrt(totalCapacity * innerWidth / innerHeight)));
   rows = Math.ceil(totalCapacity / cols);
   canvas.width = cols * tile; canvas.height = rows * tile;
   slots = Array.from({length: cols * rows}, (_, i) => ({x: (i % cols) * tile, y: Math.floor(i / cols) * tile, i}));
-  const logoWidth = Math.min(canvas.width * .44, canvas.height * 1.28);
-  // Keep existing special-user placements stable when the wall logo changes.
-  const logoHeight = logoWidth * 144 / 360;
-  specialSlots = [...slots].sort((a,b) => {
-    const distance = p => Math.abs(Math.max(Math.abs((p.x + tile / 2 - canvas.width / 2) / (logoWidth / 2 + tile)), Math.abs((p.y + tile / 2 - canvas.height / 2) / (logoHeight / 2 + tile))) - 1);
+  const bounds = logoBounds(), right = bounds.left + bounds.width, bottom = bounds.top + bounds.height;
+  // Reserve the nearest complete cells outside the actual logo, never over it.
+  specialSlots = slots.filter(p => p.x + tile <= bounds.left || p.x >= right || p.y + tile <= bounds.top || p.y >= bottom).sort((a,b) => {
+    const distance = p => {
+      const dx = Math.max(bounds.left - (p.x + tile), p.x - right, 0);
+      const dy = Math.max(bounds.top - (p.y + tile), p.y - bottom, 0);
+      return dx * dx + dy * dy;
+    };
     return distance(a) - distance(b) || a.i - b.i;
   }).slice(0, specialCapacity);
   const reserved = new Set(specialSlots.map(p => p.i));
@@ -32,9 +40,9 @@ function render() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   function drawLogo() {
     if (!logo.complete || !logo.naturalWidth) return;
-    const w = Math.min(canvas.width * .88, canvas.height * 1.8), h = w * logoCrop.height / logoCrop.width;
+    const bounds = logoBounds();
     ctx.save(); ctx.globalAlpha = revealLogo ? 1 : .4;
-    ctx.drawImage(logo, logoCrop.x, logoCrop.y, logoCrop.width, logoCrop.height, (canvas.width-w)/2, (canvas.height-h)/2, w, h);
+    ctx.drawImage(logo, logoCrop.x, logoCrop.y, logoCrop.width, logoCrop.height, bounds.left, bounds.top, bounds.width, bounds.height);
     ctx.restore();
   }
   if (!revealLogo) drawLogo();
