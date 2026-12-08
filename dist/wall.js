@@ -79,7 +79,10 @@ function render() {
     specialCtx.globalCompositeOperation = 'destination-in';
     specialCtx.drawImage(blueMask, logoCrop.x, logoCrop.y, logoCrop.width, logoCrop.height, bounds.left, bounds.top, bounds.width, bounds.height);
     specialCtx.globalCompositeOperation = 'source-over';
+    ctx.save();
+    ctx.globalAlpha = .7;
     ctx.drawImage(specialCanvas, 0, 0);
+    ctx.restore();
   }
 
 }
