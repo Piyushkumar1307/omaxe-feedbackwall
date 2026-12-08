@@ -2,9 +2,9 @@ const canvas = document.querySelector('#mosaic-canvas');
 const ctx = canvas.getContext('2d');
 const tile = 64;
 let cols, rows, slots, specialSlots, regularSlots;
-// The supplied reference contains generous white margins. Draw only its logo band.
-const logo = new Image(); logo.src = 'omaxe-wall-reference.jpg';
-const logoCrop = {x: 8, y: 239, width: 1445, height: 242};
+// Trim the transparent margins while preserving the existing wall-logo size.
+const logo = new Image(); logo.src = 'omaxe-wall-logo.png';
+const logoCrop = {x: 40, y: 190, width: 2090, height: 360};
 let photos = [], known = new Map(), queue = [], busy = false, first = true, revealLogo = false, activeId = null, activeAnimation = null, refreshing = false, refreshAgain = false;
 function layout() {
   cols = Math.max(1, Math.round(Math.sqrt(870 * innerWidth / innerHeight)));
