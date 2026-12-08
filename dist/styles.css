@@ -178,5 +178,5 @@ body.wall-page .mosaic-stage .mosaic-art canvas { width: 100%; height: 100%; max
 #camera-video { margin-bottom: 10px; }
 .photo-drop.has-image { overflow: hidden; }
 
-.wall-shell { background: #25002f url('wall-backdrop.png') center / cover no-repeat; }
+.wall-shell { background: #fbf7ed; }
 .wall-hashtag { position: absolute; right: clamp(12px, 2.5vw, 44px); bottom: clamp(12px, 2.5vh, 30px); z-index: 2; margin: 0; padding: .32em .55em; color: #fff5af; background: rgba(35, 0, 47, .7); border-radius: 4px; font: italic 800 clamp(.65rem, 2.15vw, 2rem)/1.1 var(--sans); text-shadow: 0 2px 8px #260030; pointer-events: none; }
