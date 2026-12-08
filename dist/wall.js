@@ -60,6 +60,19 @@ function render() {
     ctx.restore();
   }
   drawLogo();
+  // Strengthen the blue part independently of the red mark.
+  if (!revealLogo && logo.complete && logo.naturalWidth) {
+    const bounds = logoBounds();
+    const x = bounds.left + bounds.width * (444 - logoCrop.x) / logoCrop.width;
+    const y = bounds.top + bounds.height * (198 - logoCrop.y) / logoCrop.height;
+    const width = bounds.width * (2122 - 444) / logoCrop.width;
+    const height = bounds.height * (541 - 198) / logoCrop.height;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, width, height); ctx.clip();
+    ctx.globalAlpha = .5;
+    ctx.drawImage(logo, logoCrop.x, logoCrop.y, logoCrop.width, logoCrop.height, bounds.left, bounds.top, bounds.width, bounds.height);
+    ctx.restore();
+  }
   const waiting = new Set(queue.map(p => p.id));
   const visible = p => { const pos = position(p); return pos && p.img?.complete && p.img.naturalWidth && p.id !== activeId && !waiting.has(p.id); };
   const drawPhoto = (target, p) => {
@@ -80,7 +93,7 @@ function render() {
     specialCtx.drawImage(blueMask, logoCrop.x, logoCrop.y, logoCrop.width, logoCrop.height, bounds.left, bounds.top, bounds.width, bounds.height);
     specialCtx.globalCompositeOperation = 'source-over';
     ctx.save();
-    ctx.globalAlpha = .5;
+    ctx.globalAlpha = .25;
     ctx.drawImage(specialCanvas, 0, 0);
     ctx.restore();
   }
