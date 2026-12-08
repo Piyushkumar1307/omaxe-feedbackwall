@@ -15,32 +15,45 @@ function logoBounds() {
   const height = width * logoCrop.height / logoCrop.width;
   return {left: (canvas.width - width) / 2, top: (canvas.height - height) / 2, width, height};
 }
+function specialRegion() {
+  const bounds = logoBounds();
+  const width = bounds.width * (2122 - 444) / logoCrop.width;
+  const height = bounds.height * (541 - 198) / logoCrop.height;
+  const gap = bounds.height * .12;
+  return {left: bounds.left + bounds.width * (444 - logoCrop.x) / logoCrop.width,
+    top: bounds.top - gap - height, width, height};
+}
 function layout() {
-  // Increase the wall grid until 800 complete cells fit outside the logo.
+  // Keep enough regular slots while reserving the special portrait area.
   let gridCapacity = totalCapacity;
   do {
     cols = Math.max(1, Math.round(Math.sqrt(gridCapacity * innerWidth / innerHeight)));
     rows = Math.ceil(gridCapacity / cols);
     canvas.width = cols * tile; canvas.height = rows * tile;
-    const bounds = logoBounds(), right = bounds.left + bounds.width, bottom = bounds.top + bounds.height;
+    const area = specialRegion(), bounds = logoBounds();
+    // Avoid assigning a regular portrait wholly to the red mark or white letters.
+    let maskPixels = null;
+    if (blueMask.complete && blueMask.naturalWidth) {
+      specialCanvas.width = canvas.width; specialCanvas.height = canvas.height;
+      specialCtx.drawImage(blueMask, logoCrop.x, logoCrop.y, logoCrop.width, logoCrop.height, bounds.left, bounds.top, bounds.width, bounds.height);
+      maskPixels = specialCtx.getImageData(0, 0, canvas.width, canvas.height).data;
+    }
     slots = Array.from({length: cols * rows}, (_, i) => ({x: (i % cols) * tile, y: Math.floor(i / cols) * tile, width: tile, height: tile, i}));
-    regularSlots = slots.filter(p => p.x + p.width <= bounds.left || p.x >= right || p.y + p.height <= bounds.top || p.y >= bottom);
+    regularSlots = slots.filter(p => {
+      const outsideSpecial = p.x + p.width <= area.left || p.x >= area.left + area.width || p.y + p.height <= area.top || p.y >= bounds.top;
+      const cx = Math.floor(p.x + p.width / 2), cy = Math.floor(p.y + p.height / 2);
+      const insideLogo = cx >= bounds.left && cx < bounds.left + bounds.width && cy >= bounds.top && cy < bounds.top + bounds.height;
+      const visibleOnLogo = !insideLogo || (maskPixels && maskPixels[(cy * canvas.width + cx) * 4 + 3] > 128);
+      return outsideSpecial && visibleOnLogo;
+    });
     gridCapacity += 100;
   } while (regularSlots.length < regularCapacity);
 
-  // The blue rectangle is measured in the original PNG, inside the logo crop.
-  const bounds = logoBounds();
-  const blue = {
-    left: bounds.left + bounds.width * (444 - logoCrop.x) / logoCrop.width,
-    top: bounds.top + bounds.height * (198 - logoCrop.y) / logoCrop.height,
-    width: bounds.width * (2122 - 444) / logoCrop.width,
-    height: bounds.height * (541 - 198) / logoCrop.height
-  };
-  const specialCols = 26, specialRows = 5;
-  const width = blue.width / specialCols, height = blue.height / specialRows;
+  const area = specialRegion(), specialCols = 26, specialRows = 5;
+  const width = area.width / specialCols, height = area.height / specialRows;
   specialSlots = Array.from({length: specialCapacity}, (_, i) => ({
-    x: blue.left + (i % specialCols) * width,
-    y: blue.top + Math.floor(i / specialCols) * height,
+    x: area.left + (i % specialCols) * width,
+    y: area.top + Math.floor(i / specialCols) * height,
     width, height, i
   }));
   // Spread early arrivals across the wall while keeping ordering deterministic.
@@ -79,16 +92,23 @@ function render() {
     const pos = position(p), img = p.img, size = Math.min(img.width, img.height);
     target.drawImage(img, (img.width-size)/2, (img.height-size)/2, size, size, pos.x, pos.y, pos.width, pos.height);
   };
-  photos.filter(p => !p.special && visible(p)).forEach(p => drawPhoto(ctx, p));
-  // Mask the portraits to the blue pixels so the white letters remain clear.
+  const bounds = logoBounds();
+  const regularPhotos = photos.filter(p => !p.special && visible(p));
+  // Draw regular portraits at full opacity outside the logo.
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, canvas.width, canvas.height);
+  ctx.rect(bounds.left, bounds.top, bounds.width, bounds.height);
+  ctx.clip('evenodd');
+  regularPhotos.forEach(p => drawPhoto(ctx, p));
+  ctx.restore();
+  // On the logo, retain the blue-only mask and softer portrait opacity.
   if (!revealLogo && blueMask.complete && blueMask.naturalWidth) {
     if (specialCanvas.width !== canvas.width || specialCanvas.height !== canvas.height) {
       specialCanvas.width = canvas.width; specialCanvas.height = canvas.height;
     }
     specialCtx.clearRect(0, 0, canvas.width, canvas.height);
     specialCtx.globalCompositeOperation = 'source-over';
-    photos.filter(p => p.special && visible(p)).forEach(p => drawPhoto(specialCtx, p));
-    const bounds = logoBounds();
+    regularPhotos.forEach(p => drawPhoto(specialCtx, p));
     specialCtx.globalCompositeOperation = 'destination-in';
     specialCtx.drawImage(blueMask, logoCrop.x, logoCrop.y, logoCrop.width, logoCrop.height, bounds.left, bounds.top, bounds.width, bounds.height);
     specialCtx.globalCompositeOperation = 'source-over';
@@ -97,10 +117,10 @@ function render() {
     ctx.drawImage(specialCanvas, 0, 0);
     ctx.restore();
   }
-
+  photos.filter(p => p.special && visible(p)).forEach(p => drawPhoto(ctx, p));
 }
 logo.onload = layout;
-blueMask.onload = render;
+blueMask.onload = layout;
 async function animate(photo) {
   const pos = position(photo); if (!pos) return;
   if (!photo.img?.naturalWidth) return;
