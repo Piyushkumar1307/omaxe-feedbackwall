@@ -19,14 +19,32 @@ function layout() {
   slots = Array.from({length: cols * rows}, (_, i) => ({x: (i % cols) * tile, y: Math.floor(i / cols) * tile, i}));
   const bounds = logoBounds(), right = bounds.left + bounds.width, bottom = bounds.top + bounds.height;
   // Reserve the nearest complete cells outside the actual logo, never over it.
-  specialSlots = slots.filter(p => p.x + tile <= bounds.left || p.x >= right || p.y + tile <= bounds.top || p.y >= bottom).sort((a,b) => {
+  const candidates = slots.filter(p => p.x + tile <= bounds.left || p.x >= right || p.y + tile <= bounds.top || p.y >= bottom).sort((a,b) => {
     const distance = p => {
       const dx = Math.max(bounds.left - (p.x + tile), p.x - right, 0);
       const dy = Math.max(bounds.top - (p.y + tile), p.y - bottom, 0);
       return dx * dx + dy * dy;
     };
     return distance(a) - distance(b) || a.i - b.i;
-  }).slice(0, specialCapacity);
+  });
+  specialSlots = candidates.slice(0, specialCapacity);
+  // If the last portrait starts a lone row, fill a gap beside the frame instead.
+  const frame = new Set(specialSlots.slice(0, -1).map(p => p.i));
+  const neighbors = p => {
+    const col = p.x / tile, row = p.y / tile;
+    const horizontal = Number(col > 0 && frame.has(p.i - 1)) + Number(col < cols - 1 && frame.has(p.i + 1));
+    const vertical = Number(row > 0 && frame.has(p.i - cols)) + Number(row < rows - 1 && frame.has(p.i + cols));
+    return {horizontal, score: horizontal * 2 + vertical};
+  };
+  const last = specialSlots[specialSlots.length - 1];
+  if (last && !neighbors(last).horizontal) {
+    let best = last, score = neighbors(last).score;
+    for (const candidate of candidates.slice(specialCapacity)) {
+      const neighbor = neighbors(candidate);
+      if (neighbor.horizontal && neighbor.score > score) { best = candidate; score = neighbor.score; }
+    }
+    specialSlots[specialSlots.length - 1] = best;
+  }
   const reserved = new Set(specialSlots.map(p => p.i));
   regularSlots = slots.filter(p => !reserved.has(p.i));
   // Spread early arrivals across the wall while keeping ordering deterministic.
