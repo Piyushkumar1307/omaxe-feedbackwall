@@ -1,14 +1,15 @@
 const canvas = document.querySelector('#mosaic-canvas');
 const ctx = canvas.getContext('2d');
 const tile = 64;
+const specialCapacity = 130, regularCapacity = 800, totalCapacity = specialCapacity + regularCapacity;
 let cols, rows, slots, specialSlots, regularSlots;
 // Trim the transparent margins while preserving the existing wall-logo size.
 const logo = new Image(); logo.src = 'omaxe-wall-logo.png';
 const logoCrop = {x: 40, y: 190, width: 2090, height: 360};
 let photos = [], known = new Map(), queue = [], busy = false, first = true, revealLogo = false, activeId = null, activeAnimation = null, refreshing = false, refreshAgain = false;
 function layout() {
-  cols = Math.max(1, Math.round(Math.sqrt(870 * innerWidth / innerHeight)));
-  rows = Math.ceil(870 / cols);
+  cols = Math.max(1, Math.round(Math.sqrt(totalCapacity * innerWidth / innerHeight)));
+  rows = Math.ceil(totalCapacity / cols);
   canvas.width = cols * tile; canvas.height = rows * tile;
   slots = Array.from({length: cols * rows}, (_, i) => ({x: (i % cols) * tile, y: Math.floor(i / cols) * tile, i}));
   const logoWidth = Math.min(canvas.width * .44, canvas.height * 1.28);
@@ -17,7 +18,7 @@ function layout() {
   specialSlots = [...slots].sort((a,b) => {
     const distance = p => Math.abs(Math.max(Math.abs((p.x + tile / 2 - canvas.width / 2) / (logoWidth / 2 + tile)), Math.abs((p.y + tile / 2 - canvas.height / 2) / (logoHeight / 2 + tile))) - 1);
     return distance(a) - distance(b) || a.i - b.i;
-  }).slice(0, 70);
+  }).slice(0, specialCapacity);
   const reserved = new Set(specialSlots.map(p => p.i));
   regularSlots = slots.filter(p => !reserved.has(p.i));
   // Spread early arrivals across the wall while keeping ordering deterministic.

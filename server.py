@@ -14,6 +14,8 @@ from urllib import parse, request, error
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+SPECIAL_CAPACITY = 130
+REGULAR_CAPACITY = 800
 
 def load_env():
     path = ROOT / '.env'
@@ -91,7 +93,7 @@ def initialize_database():
         db.execute('CREATE TABLE IF NOT EXISTS app_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
         for special in (0, 1):
             used = {row[0] for row in db.execute('SELECT wall_slot FROM photos WHERE special=? AND wall_slot IS NOT NULL', (special,)).fetchall()}
-            available = (i for i in range(70 if special else 800) if i not in used)
+            available = (i for i in range(SPECIAL_CAPACITY if special else REGULAR_CAPACITY) if i not in used)
             for photo_id, in db.execute('SELECT id FROM photos WHERE special=? AND wall_slot IS NULL ORDER BY id', (special,)).fetchall():
                 db.execute('UPDATE photos SET wall_slot=? WHERE id=?', (next(available), photo_id))
         for photo_id, in db.execute('SELECT id FROM photos WHERE special=1 AND special_user_id IS NULL').fetchall():
@@ -207,12 +209,12 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError: raise ValueError('Invalid photo')
             with database() as db:
                 db.execute('SELECT pg_advisory_xact_lock(784221310)')
-                existing, slot = db.execute('SELECT (SELECT id FROM photos WHERE special=1 AND person_id=? LIMIT 1), (SELECT candidate FROM generate_series(0, ?) AS candidate WHERE NOT EXISTS (SELECT 1 FROM photos WHERE special=? AND wall_slot=candidate) ORDER BY candidate LIMIT 1)', (name.casefold(), 69 if special else 799, int(special))).fetchone()
+                existing, slot = db.execute('SELECT (SELECT id FROM photos WHERE special=1 AND person_id=? LIMIT 1), (SELECT candidate FROM generate_series(0, ?) AS candidate WHERE NOT EXISTS (SELECT 1 FROM photos WHERE special=? AND wall_slot=candidate) ORDER BY candidate LIMIT 1)', (name.casefold(), (SPECIAL_CAPACITY if special else REGULAR_CAPACITY) - 1, int(special))).fetchone()
                 if existing:
                     db.execute("UPDATE photos SET image=?, cloud_url=NULL, updated=updated+1 WHERE id=?", (image, existing))
                     photo_id = existing
                 else:
-                    if slot is None: raise ValueError('All 70 special places are occupied' if special else 'The wall is full')
+                    if slot is None: raise ValueError(f'All {SPECIAL_CAPACITY} special places are occupied' if special else 'The wall is full')
                     special_user_id = str(uuid.uuid4()) if special else None
                     cursor = db.execute('INSERT INTO photos (name,person_id,image,special,updated,special_user_id,wall_slot) VALUES (?,?,?,?,1,?,?) RETURNING id', (name,name.casefold(),image,int(special),special_user_id,slot))
                     photo_id = cursor.fetchone()[0]
