@@ -17,10 +17,10 @@ function logoBounds() {
 }
 function specialRegion() {
   const bounds = logoBounds();
-  const width = bounds.width;
+  const width = canvas.width;
   const height = bounds.height * (541 - 198) / logoCrop.height;
   const gap = bounds.height * .12;
-  return {left: bounds.left,
+  return {left: 0,
     top: bounds.top - gap - height, width, height};
 }
 function layout() {
