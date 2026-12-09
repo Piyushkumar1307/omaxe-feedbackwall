@@ -85,7 +85,10 @@ function render() {
     ctx.font = `italic 700 ${Math.max(18, bounds.taglineSize)}px Arial, Helvetica, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText(tagline, canvas.width / 2, bounds.taglineY);
+    const textWidth = ctx.measureText(tagline).width;
+    ctx.translate(canvas.width / 2, bounds.taglineY);
+    ctx.scale(bounds.width / textWidth, 1);
+    ctx.fillText(tagline, 0, 0);
     ctx.restore();
   }
   const waiting = new Set(queue.map(p => p.id));
