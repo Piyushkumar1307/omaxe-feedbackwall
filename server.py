@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SPECIAL_CAPACITY = 130
-REGULAR_CAPACITY = 800
+REGULAR_CAPACITY = 670
 
 def load_env():
     path = ROOT / '.env'
@@ -91,11 +91,22 @@ def initialize_database():
         db.execute('ALTER TABLE photos ADD COLUMN IF NOT EXISTS wall_slot INTEGER')
         db.execute('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
         db.execute('CREATE TABLE IF NOT EXISTS app_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+        # Move legacy regular slots into the new range where space is available.
+        used_regular = {row[0] for row in db.execute('SELECT wall_slot FROM photos WHERE special=0 AND wall_slot IS NOT NULL').fetchall()}
+        free_regular = iter(i for i in range(REGULAR_CAPACITY) if i not in used_regular)
+        for photo_id, in db.execute('SELECT id FROM photos WHERE special=0 AND wall_slot>=? ORDER BY wall_slot', (REGULAR_CAPACITY,)).fetchall():
+            slot = next(free_regular, None)
+            if slot is None: break
+            db.execute('UPDATE photos SET wall_slot=? WHERE id=?', (slot, photo_id))
         for special in (0, 1):
             used = {row[0] for row in db.execute('SELECT wall_slot FROM photos WHERE special=? AND wall_slot IS NOT NULL', (special,)).fetchall()}
             available = (i for i in range(SPECIAL_CAPACITY if special else REGULAR_CAPACITY) if i not in used)
             for photo_id, in db.execute('SELECT id FROM photos WHERE special=? AND wall_slot IS NULL ORDER BY id', (special,)).fetchall():
-                db.execute('UPDATE photos SET wall_slot=? WHERE id=?', (next(available), photo_id))
+                slot = next(available, None)
+                if slot is None:
+                    slot = max(used, default=-1) + 1
+                used.add(slot)
+                db.execute('UPDATE photos SET wall_slot=? WHERE id=?', (slot, photo_id))
         for photo_id, in db.execute('SELECT id FROM photos WHERE special=1 AND special_user_id IS NULL').fetchall():
             db.execute('UPDATE photos SET special_user_id=? WHERE id=?', (str(uuid.uuid4()), photo_id))
         db.execute('CREATE UNIQUE INDEX IF NOT EXISTS photos_special_person_id ON photos(person_id) WHERE special=1')
@@ -214,6 +225,8 @@ class Handler(SimpleHTTPRequestHandler):
                     db.execute("UPDATE photos SET image=?, cloud_url=NULL, updated=updated+1 WHERE id=?", (image, existing))
                     photo_id = existing
                 else:
+                    if not special and db.execute('SELECT COUNT(*) FROM photos WHERE special=0').fetchone()[0] >= REGULAR_CAPACITY:
+                        raise ValueError('All 670 regular places are occupied')
                     if slot is None: raise ValueError(f'All {SPECIAL_CAPACITY} special places are occupied' if special else 'The wall is full')
                     special_user_id = str(uuid.uuid4()) if special else None
                     cursor = db.execute('INSERT INTO photos (name,person_id,image,special,updated,special_user_id,wall_slot) VALUES (?,?,?,?,1,?,?) RETURNING id', (name,name.casefold(),image,int(special),special_user_id,slot))

@@ -1,7 +1,7 @@
 const canvas = document.querySelector('#mosaic-canvas');
 const ctx = canvas.getContext('2d');
 const tile = 64;
-const specialCapacity = 130, regularCapacity = 800, totalCapacity = specialCapacity + regularCapacity;
+const specialCapacity = 130, regularCapacity = 670;
 let cols, rows, slots, specialSlots, regularSlots;
 // Trim the transparent margins while preserving the existing wall-logo size.
 const logo = new Image(); logo.src = 'omaxe-wall-logo.png';
@@ -33,8 +33,10 @@ function specialRegion() {
     top: bounds.top - gap - height, width, height};
 }
 function layout() {
+  // Keep any existing legacy slots visible if the wall previously exceeded 670 regular users.
+  const regularSlotCount = Math.max(regularCapacity, ...photos.filter(p => !p.special && Number.isInteger(p.slot)).map(p => p.slot + 1));
   // Keep enough regular slots while reserving the special portrait area.
-  let gridCapacity = totalCapacity;
+  let gridCapacity = specialCapacity + regularSlotCount;
   do {
     cols = Math.max(1, Math.round(Math.sqrt(gridCapacity * innerWidth / innerHeight)));
     rows = Math.ceil(gridCapacity / cols);
@@ -47,7 +49,7 @@ function layout() {
       return outsideSpecial;
     });
     gridCapacity += 100;
-  } while (regularSlots.length < regularCapacity);
+  } while (regularSlots.length < regularSlotCount);
 
   const area = specialRegion(), specialCols = 26, specialRows = 5;
   const width = area.width / specialCols, height = area.height / specialRows;
@@ -56,13 +58,16 @@ function layout() {
     y: area.top + Math.floor(i / specialCols) * height,
     width, height, i
   }));
-  // Sample the whole screen, including its edges, for exactly 800 regular slots.
+  // Sample the whole screen, including its edges, for the regular slots.
   // Then interleave the positions so early arrivals spread across the wall.
   const available = regularSlots;
-  const distributed = Array.from({length: regularCapacity}, (_, i) =>
-    available[Math.floor(i * (available.length - 1) / (regularCapacity - 1))]);
-  regularSlots = Array.from({length: regularCapacity}, (_, i) =>
-    distributed[(i * 487) % regularCapacity]);
+  const distributed = Array.from({length: regularSlotCount}, (_, i) =>
+    available[Math.floor(i * (available.length - 1) / (regularSlotCount - 1))]);
+  const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  let stride = Math.floor(regularSlotCount * .61);
+  while (gcd(stride, regularSlotCount) !== 1) stride++;
+  regularSlots = Array.from({length: regularSlotCount}, (_, i) =>
+    distributed[(i * stride) % regularSlotCount]);
   render();
 }
 function position(photo) {
@@ -147,7 +152,7 @@ async function refresh() {
       return {...p,img};
     }));
     photos.forEach(p => { if (!first && known.get(p.id) !== p.updated) queue.push(p); known.set(p.id,p.updated); });
-    first = false; render(); drain();
+    first = false; layout(); drain();
   } catch (e) { console.error('Wall connection unavailable', e); }
   finally { refreshing = false; if (refreshAgain) { refreshAgain = false; refresh(); } }
 }
