@@ -103,8 +103,16 @@ function render() {
       const scaleX = rect.width / canvas.width || 1, scaleY = rect.height / canvas.height || 1;
       const scale = Math.min(pos.width * scaleX / img.naturalWidth, pos.height * scaleY / img.naturalHeight);
       const width = img.naturalWidth * scale / scaleX, height = img.naturalHeight * scale / scaleY;
-      target.fillStyle = '#e9e3d9';
-      target.fillRect(pos.x, pos.y, pos.width, pos.height);
+      // Fill each tile with a softened image backdrop while keeping the complete
+      // undistorted portrait visible in the foreground.
+      const cover = Math.max(pos.width * scaleX / img.naturalWidth, pos.height * scaleY / img.naturalHeight) * 1.15;
+      const backgroundWidth = img.naturalWidth * cover / scaleX, backgroundHeight = img.naturalHeight * cover / scaleY;
+      target.save();
+      target.beginPath(); target.rect(pos.x, pos.y, pos.width, pos.height); target.clip();
+      target.fillStyle = '#e9e3d9'; target.fillRect(pos.x, pos.y, pos.width, pos.height);
+      target.filter = 'blur(8px)';
+      target.drawImage(img, pos.x + (pos.width - backgroundWidth) / 2, pos.y + (pos.height - backgroundHeight) / 2, backgroundWidth, backgroundHeight);
+      target.restore();
       target.drawImage(img, pos.x + (pos.width - width) / 2, pos.y + (pos.height - height) / 2, width, height);
     } else {
       const size = Math.min(img.width, img.height);
