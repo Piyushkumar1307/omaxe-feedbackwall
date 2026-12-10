@@ -87,7 +87,7 @@ function render() {
     ctx.textBaseline = 'alphabetic';
     const textWidth = ctx.measureText(tagline).width;
     ctx.translate(canvas.width / 2, bounds.taglineY);
-    ctx.scale(bounds.width / textWidth, 1);
+    ctx.scale(bounds.width * .9 / textWidth, 1);
     ctx.fillText(tagline, 0, 0);
     ctx.restore();
   }
