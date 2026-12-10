@@ -27,12 +27,9 @@ function logoBounds() {
 function specialRegion() {
   const bounds = logoBounds();
   const width = canvas.width;
-  const height = bounds.height * ((541 - 198) / logoCrop.height + .12);
-  // The logo crop includes a small transparent top margin; extend the tiles to
-  // the visible logo edge so that margin does not leave another empty strip.
+  // Fill from the top of the wall to the visible top edge of the logo.
   const bottom = bounds.top + bounds.height * (198 - logoCrop.y) / logoCrop.height;
-  return {left: 0,
-    top: bounds.top - height, width, height: bottom - (bounds.top - height)};
+  return {left: 0, top: 0, width, height: bottom};
 }
 function layout() {
   // Keep any existing legacy slots visible if the wall previously exceeded 670 regular users.
