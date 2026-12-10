@@ -27,10 +27,12 @@ function logoBounds() {
 function specialRegion() {
   const bounds = logoBounds();
   const width = canvas.width;
-  const height = bounds.height * (541 - 198) / logoCrop.height;
-  const gap = bounds.height * .12;
+  const height = bounds.height * ((541 - 198) / logoCrop.height + .12);
+  // The logo crop includes a small transparent top margin; extend the tiles to
+  // the visible logo edge so that margin does not leave another empty strip.
+  const bottom = bounds.top + bounds.height * (198 - logoCrop.y) / logoCrop.height;
   return {left: 0,
-    top: bounds.top - gap - height, width, height};
+    top: bounds.top - height, width, height: bottom - (bounds.top - height)};
 }
 function layout() {
   // Keep any existing legacy slots visible if the wall previously exceeded 670 regular users.
@@ -94,8 +96,20 @@ function render() {
   const waiting = new Set(queue.map(p => p.id));
   const visible = p => { const pos = position(p); return pos && p.img?.complete && p.img.naturalWidth && p.id !== activeId && !waiting.has(p.id); };
   const drawPhoto = (target, p) => {
-    const pos = position(p), img = p.img, size = Math.min(img.width, img.height);
-    target.drawImage(img, (img.width-size)/2, (img.height-size)/2, size, size, pos.x, pos.y, pos.width, pos.height);
+    const pos = position(p), img = p.img;
+    if (p.special) {
+      // Fit the entire original portrait, accounting for the canvas scaling to the screen.
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = rect.width / canvas.width || 1, scaleY = rect.height / canvas.height || 1;
+      const scale = Math.min(pos.width * scaleX / img.naturalWidth, pos.height * scaleY / img.naturalHeight);
+      const width = img.naturalWidth * scale / scaleX, height = img.naturalHeight * scale / scaleY;
+      target.fillStyle = '#e9e3d9';
+      target.fillRect(pos.x, pos.y, pos.width, pos.height);
+      target.drawImage(img, pos.x + (pos.width - width) / 2, pos.y + (pos.height - height) / 2, width, height);
+    } else {
+      const size = Math.min(img.width, img.height);
+      target.drawImage(img, (img.width-size)/2, (img.height-size)/2, size, size, pos.x, pos.y, pos.width, pos.height);
+    }
   };
   const bounds = logoBounds();
   const regularPhotos = photos.filter(p => !p.special && visible(p));
