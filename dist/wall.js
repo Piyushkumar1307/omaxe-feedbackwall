@@ -2,7 +2,7 @@ const canvas = document.querySelector('#mosaic-canvas');
 const ctx = canvas.getContext('2d');
 const tile = 64;
 const specialCapacity = 130, regularCapacity = 670;
-let cols, rows, slots, specialSlots, regularSlots;
+let cols, rows, specialSlots, regularSlots;
 // Trim the transparent margins while preserving the existing wall-logo size.
 const logo = new Image(); logo.src = 'omaxe-wall-logo.png';
 const logoCrop = {x: 40, y: 190, width: 2090, height: 360};
@@ -40,13 +40,14 @@ function layout() {
     cols = Math.max(1, Math.round(Math.sqrt(gridCapacity * innerWidth / innerHeight)));
     rows = Math.ceil(gridCapacity / cols);
     canvas.width = cols * tile; canvas.height = rows * tile;
-    const area = specialRegion(), bounds = logoBounds();
-    slots = Array.from({length: cols * rows}, (_, i) => ({x: (i % cols) * tile, y: Math.floor(i / cols) * tile, width: tile, height: tile, i}));
-    regularSlots = slots.filter(p => {
-      const outsideSpecial = p.x + p.width <= area.left || p.x >= area.left + area.width || p.y + p.height <= area.top || p.y >= bounds.top;
-      // Every part of the wall, including the logo area, receives portraits.
-      return outsideSpecial;
-    });
+    const area = specialRegion();
+    const regularRows = Math.ceil((canvas.height - area.height) / tile);
+    const regularHeight = (canvas.height - area.height) / regularRows;
+    // Start the first regular row at the exact bottom of the special section.
+    regularSlots = Array.from({length: cols * regularRows}, (_, i) => ({
+      x: (i % cols) * tile, y: area.height + Math.floor(i / cols) * regularHeight,
+      width: tile, height: regularHeight, i
+    }));
     gridCapacity += 100;
   } while (regularSlots.length < regularSlotCount);
 
